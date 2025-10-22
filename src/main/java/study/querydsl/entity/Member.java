@@ -1,4 +1,4 @@
-package study.querydsl.controller;
+package study.querydsl.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
