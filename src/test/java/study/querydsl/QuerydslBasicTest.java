@@ -2,6 +2,8 @@ package study.querydsl;
 
 import com.querydsl.core.QueryResults;
 import com.querydsl.core.Tuple;
+import com.querydsl.core.types.ExpressionUtils;
+import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.jpa.JPAExpressions;
@@ -14,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import study.querydsl.dto.MemberDto;
+import study.querydsl.dto.UserDto;
 import study.querydsl.entity.Member;
 import study.querydsl.entity.QMember;
 import study.querydsl.entity.QTeam;
@@ -454,6 +458,106 @@ public class QuerydslBasicTest {
 
         for (String member : result){
             System.out.println("member = " + member);
+        }
+    }
+
+    @Test
+    public void simpleProjection(){
+        List<String> result = queryFactory
+                .select(member.username)
+                .from(member)
+                .fetch();
+
+        for (String member : result){
+            System.out.println("member = " + member);
+        }
+    }
+
+    @Test
+    public void tupleProjection(){
+        List<Tuple> result = queryFactory
+                .select(member.username, member.age)
+                .from(member)
+                .fetch();
+
+        for (Tuple tuple : result){
+            String username = tuple.get(member.username);
+            Integer age = tuple.get(member.age);
+            System.out.println("username : " + username);
+            System.out.println("age : " + age);
+        }
+    }
+
+    //기존 JPQL 뉴오퍼레이션을 사용해 Dto로 값 넘겨받기
+    @Test
+    public void findDtoByJPQL(){
+        List<MemberDto> resultList = em.createQuery("select new study.querydsl.dto.MemberDto(m.username, m.age) from Member m", MemberDto.class)
+                .getResultList();
+
+        for (MemberDto memberDto : resultList){
+            System.out.println("memberDto : " + memberDto);
+        }
+    }
+
+    //세터방식을 활용한 QueryDsl
+    @Test
+    public void findDtoBySetter(){
+        List<MemberDto> resultList = queryFactory
+                .select(Projections.bean(MemberDto.class, member.username, member.age))
+                .from(member)
+                .fetch();
+
+        for (MemberDto memberDto : resultList){
+            System.out.println("memberDto : " + memberDto);
+        }
+    }
+
+    //필드 활용한 QueryDsl //Getter Setter가 없어도 됨.
+    @Test
+    public void findDtoByField(){
+        List<MemberDto> resultList = queryFactory
+                .select(Projections.fields(MemberDto.class, member.username, member.age))
+                .from(member)
+                .fetch();
+
+        for (MemberDto memberDto : resultList){
+            System.out.println("memberDto : " + memberDto);
+        }
+    }
+
+    //생성자를 활용한 QueryDsl //Getter Setter가 없어도 됨.
+    @Test
+    public void findDtoByConstructor(){
+        List<MemberDto> resultList = queryFactory
+                .select(Projections.constructor(MemberDto.class, member.username, member.age)) //생성자 방식은 타입을 맞춰줘야함
+                .from(member)
+                .fetch();
+
+        for (MemberDto memberDto : resultList){
+            System.out.println("memberDto : " + memberDto);
+        }
+    }
+
+    //필드는 매칭이 되지 않으면 값이 들어가지 않음. name = null
+    @Test
+    public void findUserDto(){
+        
+        QMember memberSub = new QMember("memberSub");
+        
+        List<UserDto> resultList = queryFactory
+                .select(Projections.fields(UserDto
+                        .class,
+                        member.username.as("name"), //별칭을 설정해주면 값이 들어가게 됨.
+                        
+                        ExpressionUtils.as(JPAExpressions   //필드에 이름이 없으면 서브쿼리를 이용하여 값을 설정할 수 있음
+                                .select(memberSub.age.max())
+                                .from(memberSub), "age")
+                ))
+                .from(member)
+                .fetch();
+
+        for (UserDto userDto : resultList){
+            System.out.println("memberDto : " + userDto);
         }
     }
 }
